@@ -2,11 +2,6 @@ package com.currencycloud.client.dirty;
 
 import com.currencycloud.client.model.Entity;
 import com.fasterxml.jackson.databind.util.StdConverter;
-import net.bytebuddy.ByteBuddy;
-import net.bytebuddy.description.modifier.FieldPersistence;
-import net.bytebuddy.description.modifier.Visibility;
-import net.bytebuddy.implementation.MethodDelegation;
-import net.bytebuddy.matcher.ElementMatchers;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,17 +15,9 @@ public abstract class DirtyWatcherDeserializer<E extends Entity> extends StdConv
     public E convert(E watched) {
         ModificationTracker modificationTracker = new ModificationTracker(watched);
         try {
-            E proxy = (E) new ByteBuddy()
-                    .subclass(watched.getClass())
-                    .method(ElementMatchers.any())
-                    .intercept(MethodDelegation.to(modificationTracker))
-                    .defineField("modificationTracker", ModificationTracker.class, Visibility.PUBLIC, FieldPersistence.TRANSIENT)
-                    .make()
-                    .load(Entity.class.getClassLoader())
-                    .getLoaded()
-                    .getDeclaredConstructor()
-                    .newInstance();
-            Field modificationTrackerField = proxy.getClass().getDeclaredField("modificationTracker");
+            Class<?> proxyType = ProxyTypes.trackingProxyFor(watched.getClass());
+            E proxy = (E) proxyType.getDeclaredConstructor().newInstance();
+            Field modificationTrackerField = proxyType.getDeclaredField(ProxyTypes.MODIFICATION_TRACKER_FIELD);
             modificationTrackerField.set(proxy, modificationTracker);
             return proxy;
         } catch (ReflectiveOperationException e) {
