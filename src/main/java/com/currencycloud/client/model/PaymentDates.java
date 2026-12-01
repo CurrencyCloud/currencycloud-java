@@ -1,14 +1,11 @@
 package com.currencycloud.client.model;
 
-import com.currencycloud.client.Utils;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategy;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
-import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
@@ -31,9 +28,7 @@ public class PaymentDates {
 
     @Override
     public String toString() {
-        final ObjectMapper objectMapper = new ObjectMapper()
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                .setDateFormat(new SimpleDateFormat(Utils.dateFormat));
+        final ObjectMapper objectMapper = ToStringMappers.WITH_DATES;
 
         Map<String, Object> map = new HashMap<>();
         map.put("firstPaymentDate", firstPaymentDate);
