@@ -52,7 +52,7 @@ public class CompleteCollectionsScreeningResponse {
 
     @Override
     public String toString() {
-        final ObjectMapper objectMapper = new ObjectMapper();
+        final ObjectMapper objectMapper = ToStringMappers.DEFAULT;
 
         Map<String, Object> map = new HashMap<>();
         map.put("transactionId", transactionId);
@@ -91,7 +91,7 @@ public class CompleteCollectionsScreeningResponse {
 
         @Override
         public String toString() {
-            final ObjectMapper objectMapper = new ObjectMapper();
+            final ObjectMapper objectMapper = ToStringMappers.DEFAULT;
 
             Map<String, Object> map = new HashMap<>();
             map.put("reason", reason);

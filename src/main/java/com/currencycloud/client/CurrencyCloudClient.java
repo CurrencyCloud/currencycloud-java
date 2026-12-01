@@ -2,6 +2,7 @@ package com.currencycloud.client;
 
 import com.currencycloud.client.dirty.ModificationTracker;
 import com.currencycloud.client.dirty.ModifiedValueProvider;
+import com.currencycloud.client.dirty.ProxyTypes;
 import com.currencycloud.client.exception.CurrencyCloudException;
 import com.currencycloud.client.exception.UnexpectedException;
 import com.currencycloud.client.model.Account;
@@ -76,8 +77,6 @@ import com.currencycloud.client.model.WithdrawalAccountFunds;
 import com.currencycloud.client.model.WithdrawalAccounts;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import net.bytebuddy.ByteBuddy;
-import net.bytebuddy.implementation.MethodDelegation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import si.mazi.rescu.ClientConfig;
@@ -94,8 +93,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
-
-import static net.bytebuddy.matcher.ElementMatchers.any;
 
 /**
  * This is the high-lever entry point to the Currency Cloud API. It provides access to the HTTP API while providing
@@ -1742,12 +1739,13 @@ public class CurrencyCloudClient {
   @Nullable
   private static Map<String, Object> getDirtyProperties(Object updated) {
     try {
-      Field field = updated.getClass().getField("modificationTracker");
+      Field field = updated.getClass().getField(ProxyTypes.MODIFICATION_TRACKER_FIELD);
       ModificationTracker modificationTracker = (ModificationTracker) field.get(updated);
       return modificationTracker.getDirtyProperties();
     }catch (ReflectiveOperationException reflectiveOperationException){
-      //ModificationTracker not attached to updated entity
-      log.warn("Can't check if the object is dirty because it was not obtained from the client: {}", updated);
+      // Entities built by the caller (not obtained from the client) are sent as they are. Log the type
+      // only: the entity's toString() contains customer data.
+      log.debug("{} was not obtained from the client, sending all of its properties", updated.getClass().getSimpleName());
       return null;
     }
   }
@@ -1771,15 +1769,10 @@ public class CurrencyCloudClient {
         values.put("id", entity.getId());
 
         try {
-          return new ByteBuddy()
-                  .subclass(entityClass)
-                  .method(any())
-                  .intercept(MethodDelegation.to(new ModifiedValueProvider(values)))
-                  .make()
-                  .load(entityClass.getClassLoader())
-                          .getLoaded()
-                          .getDeclaredConstructor()
-                          .newInstance();
+          Class<?> proxyType = ProxyTypes.modifiedValueProxyFor(entityClass);
+          E proxy = entityClass.cast(proxyType.getDeclaredConstructor().newInstance());
+          proxyType.getDeclaredField(ProxyTypes.MODIFIED_VALUE_PROVIDER_FIELD).set(proxy, new ModifiedValueProvider(values));
+          return proxy;
         }catch (ReflectiveOperationException reflectiveOperationExceptiontion){
           log.error("Unable to create proxy for {}", entityClass.getSimpleName());
           log.error(reflectiveOperationExceptiontion.getMessage(), reflectiveOperationExceptiontion);
